@@ -29,6 +29,7 @@ void Cue::CueTimer::start(float duration, FloatParameter* currentTimeParam)
     this->duration = duration;
     this->currentTimeParam = currentTimeParam;
     this->currentTimeParam->setValue(0.0f);
+    lastTickMs = Time::getMillisecondCounterHiRes();
     startTimer(20);
 }
 
@@ -49,8 +50,11 @@ void Cue::CueTimer::notify()
 void Cue::CueTimer::timerCallback()
 {
     if (currentTimeParam != nullptr) {
+        // Advance by the real elapsed time: JUCE timers fire late (message thread load).
+        const double now = Time::getMillisecondCounterHiRes();
         float currentTime = currentTimeParam->floatValue();
-        currentTime += 0.02f;
+        currentTime += (float) ((now - lastTickMs) / 1000.0);
+        lastTickMs = now;
         if (currentTime >= duration) {
             currentTimeParam->setValue(currentTime);
             currentTime = duration;

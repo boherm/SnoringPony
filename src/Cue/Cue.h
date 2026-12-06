@@ -85,6 +85,7 @@ public:
         Cue* parentCue;
         FloatParameter* currentTimeParam;
         float duration;
+        double lastTickMs = 0.0;
 
         void start(float duration, FloatParameter* currentTimeParam);
         void stop();
