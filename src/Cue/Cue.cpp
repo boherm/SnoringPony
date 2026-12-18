@@ -14,6 +14,8 @@
 #include "ui/MultiCueEditor.h"
 #include "../Cuelist/Cuelist.h"
 #include "../Cue/CueManager.h"
+#include "../Cuelist/CuelistManager.h"
+#include "../PonyEngine.h"
 
 Cue::CueTimer::CueTimer(Cue* cue)
 {
@@ -178,6 +180,14 @@ currentTime->hideInRemoteControl = true;
 
     retriggerStopFadeOut = retriggerStopCC->addFloatParameter("Fade Out", "Fade out duration before stopping", 0.0, 0.0);
     retriggerStopFadeOut->defaultUI = FloatParameter::TIME;
+
+    // --- Solo pool ---
+    soloCC = new EnablingControllableContainer("Solo pool");
+    soloCC->enabled->setValue(false);
+    soloCC->editorIsCollapsed = true;
+    addChildControllableContainer(soloCC, true);
+
+    soloPoolNumber = soloCC->addIntParameter("Pool number", "Starting this cue fades out the other playing cues of the same solo pool (in every cuelist)", 1, 1);
 }
 
 Cue::~Cue()
@@ -281,6 +291,7 @@ void Cue::onCueTimerFinished(Cue::CueTimer* timer)
         preWaitCurrentTime->setValue(0.0f);
         preWaitActive->setValue(false);
         autoFollowProcess(PostWaitType::AFTER_PRE);
+        applySoloPool();
         playInternal();
     }
     if (postWaitTimer == timer) {
@@ -313,6 +324,7 @@ void Cue::play()
         preWaitActive->setValue(true);
         preWaitTimer->start(preWaitDuration->floatValue(), preWaitCurrentTime);
     } else {
+        applySoloPool();
         playInternal();
     }
 
@@ -337,6 +349,7 @@ void Cue::playSkippingPreWait()
         preWaitTimer->stop();
         preWaitCurrentTime->setValue(0.0f);
         preWaitActive->setValue(false);
+        applySoloPool();
         playInternal();
         return;
     }
@@ -350,6 +363,7 @@ void Cue::playSkippingPreWait()
     isPlaying->setValue(true);
     wasStoppedManually = false;
     isPanicking = false;
+    applySoloPool();
     playInternal();
 
     if (!retriggerStopCC->enabled->boolValue() && !notSetNextCueAuto)
@@ -415,6 +429,41 @@ void Cue::retriggerStop()
     isRetriggerStopping = true;
     stop();
     endCue(); // consumes isRetriggerStopping (so it doesn't re-advance the next cue)
+}
+
+int Cue::getSoloPool() const
+{
+    return soloCC->enabled->boolValue() ? soloPoolNumber->intValue() : 0;
+}
+
+void Cue::applySoloPool()
+{
+    const int pool = getSoloPool();
+    if (pool <= 0) return;
+
+    auto* engine = dynamic_cast<PonyEngine*>(Engine::mainEngine);
+    const double fadeTime = engine != nullptr ? engine->audioSettings.soloFadeTime->doubleValue() : 2.0;
+
+    // Collect first: fading can end a cue synchronously and touch the cuelists.
+    Array<Cue*> toFade;
+    for (auto* cl : CuelistManager::getInstance()->items)
+    {
+        if (cl == nullptr || cl->cues == nullptr) continue;
+        for (auto* c : cl->cues->items)
+        {
+            if (c == nullptr || c == this || !c->isPlaying->boolValue()) continue;
+            if (c->getSoloPool() != pool) continue;
+            // A group and its own sub-cues never cut each other.
+            if (c == parentGroup || c->parentGroup == this) continue;
+            // A sub-cue of a group that is itself being faded is handled by its group.
+            if (c->parentGroup != nullptr && c->parentGroup->getSoloPool() == pool
+                && c->parentGroup != parentGroup && c->parentGroup->isPlaying->boolValue()) continue;
+            toFade.add(c);
+        }
+    }
+
+    for (auto* c : toFade)
+        c->fadeAndStop(fadeTime);
 }
 
 void Cue::fadeAndStop(double)

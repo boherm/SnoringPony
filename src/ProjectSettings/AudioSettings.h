@@ -21,6 +21,8 @@ public:
     virtual ~AudioSettings() {}
 
     TargetParameter* previewOutput;
+    // Fade-out time applied to the cues a Solo pool cue stops.
+    FloatParameter* soloFadeTime;
 
     void clear();
 };

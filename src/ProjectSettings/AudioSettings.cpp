@@ -13,7 +13,8 @@
 
 AudioSettings::AudioSettings() :
     ControllableContainer("Audio Settings"),
-    previewOutput(nullptr)
+    previewOutput(nullptr),
+    soloFadeTime(nullptr)
 {
     saveAndLoadRecursiveData = true;
     hideInRemoteControl = true;
@@ -22,9 +23,13 @@ AudioSettings::AudioSettings() :
     previewOutput = addTargetParameter("Preview output", "Audio output to route previews", InterfaceManager::getInstance());
     previewOutput->targetType = TargetParameter::CONTAINER;
     previewOutput->customGetTargetContainerFunc = &InterfaceManager::showMenuForTargetAudioOutput;
+
+    soloFadeTime = addFloatParameter("Solo pool fade time", "Fade-out time of the cues stopped when a cue of the same Solo pool starts", 2.0, 0.0);
+    soloFadeTime->defaultUI = FloatParameter::TIME;
 }
 
 void AudioSettings::clear()
 {
     previewOutput->resetValue();
+    soloFadeTime->resetValue();
 }

@@ -81,6 +81,7 @@ public:
     // "Stop on retrigger": abort the group and fade every member over the group's fade time
     // (rather than the base's synchronous hard stop, which skipped the fade).
     void retriggerStop() override;
+    void fadeAndStop(double fadeTime) override;
 
     // Seek the whole group timeline: hard-stop members and (re)start playback at the
     // sub-cue (and offset) matching t, so the Active Cues panel can scrub the group.

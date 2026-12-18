@@ -521,6 +521,18 @@ void CuesTableModel::paintCell(Graphics& g, int rowNumber, int columnId, int wid
             g.setFont(Font(14.0f));
         }
 
+        // "S<n>" badge for cues in a Solo pool (n = pool number).
+        if (!cue->soloCC->hideInEditor && cue->getSoloPool() > 0) {
+            g.setOpacity(0.5f);
+            g.setColour(Colour::fromRGB(190, 120, 230));
+            g.setFont(Font(11.0f, Font::bold));
+            const String label = "S" + String(cue->getSoloPool());
+            const int w = jmax(22, g.getCurrentFont().getStringWidth(label) + 8);
+            g.drawText(label, r.removeFromRight(w), Justification::centred);
+            g.setColour(Colours::white);
+            g.setFont(Font(14.0f));
+        }
+
         // "D" badge for audio cues with "Duck others" enabled (sky blue, like the duck phases).
         if (auto* ac = dynamic_cast<AudioCue*>(cue)) {
             if (ac->duckOthersCC->enabled->boolValue()) {

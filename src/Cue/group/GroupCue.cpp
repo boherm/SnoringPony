@@ -599,6 +599,25 @@ void GroupCue::stopInternal()
     tick();
 }
 
+void GroupCue::fadeAndStop(double fadeTime)
+{
+    // In a wait, or with no fade time: a plain stop (it also cancels the waits).
+    if (fadeTime <= 0.0 || preWaitActive->boolValue() || postWaitActive->boolValue())
+    {
+        stop();
+        return;
+    }
+
+    // Abort like a stop (no sequence advance, no post-wait follow), but fade every active
+    // member out instead of cutting it. The group ends once its members have settled.
+    wasStoppedManually = true;
+    aborting = true;
+    for (auto* m : getMembers())
+        if (isMemberActive(m))
+            m->fadeAndStop(fadeTime);
+    tick();
+}
+
 void GroupCue::retriggerStop()
 {
     // Re-GO on a playing group with "Stop on retrigger": abort (no sequence advance, no

@@ -115,6 +115,11 @@ public:
     EnablingControllableContainer* retriggerStopCC;
     FloatParameter* retriggerStopFadeOut;
 
+    // Solo pool: starting a cue of pool N fades out (over the project's solo fade time) every
+    // other playing cue of the same pool N, across all cuelists.
+    EnablingControllableContainer* soloCC;
+    IntParameter* soloPoolNumber;
+
     CueTimer* preWaitTimer = nullptr;
     CueTimer* postWaitTimer = nullptr;
 
@@ -189,6 +194,11 @@ public:
 
     void stop();
     virtual void stopInternal() {}
+
+    // Solo pool number of this cue (0 = not in a solo pool).
+    int getSoloPool() const;
+    // Fade out the other playing cues of this cue's solo pool (no-op outside a pool).
+    void applySoloPool();
     virtual void retriggerStop();
 
     // Recompute the cue's natural duration from its content. Used to restore `duration` after a

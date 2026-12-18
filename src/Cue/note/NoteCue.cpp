@@ -24,6 +24,7 @@ NoteCue::NoteCue(var params) :
 
     preWaitCC->hideInEditor = true;
     postWaitCC->hideInEditor = true;
+    soloCC->hideInEditor = true;
 }
 
 NoteCue::~NoteCue()
