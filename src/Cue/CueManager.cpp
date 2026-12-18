@@ -70,6 +70,42 @@ Array<Cue*> CueManager::addItemsFromClipboard(bool showWarning)
     Array<Cue*> pasted = BaseManager<Cue>::addItemsFromClipboard(showWarning);
     if (pasted.isEmpty()) return pasted;
 
+    // Never land inside a group's member block: when anchored on a group (or one of its
+    // sub-cues) and pasting a group, or anchored on the group itself, move the pasted block
+    // after the group's last member, and number the IDs from that member.
+    if (anchor != nullptr)
+    {
+        GroupCue* anchorGroup = dynamic_cast<GroupCue*>(anchor);
+        if (anchorGroup == nullptr) anchorGroup = anchor->parentGroup;
+
+        bool pastesGroup = false;
+        for (auto* c : pasted)
+            if (dynamic_cast<GroupCue*>(c) != nullptr) { pastesGroup = true; break; }
+
+        if (anchorGroup != nullptr && (pastesGroup || anchor == anchorGroup))
+        {
+            Cue* last = anchorGroup;
+            for (auto* c : items)
+                if (c != nullptr && !pasted.contains(c) && c->parentGroup == anchorGroup) last = c;
+
+            Array<Cue*> ordered;
+            for (auto* c : items)
+                if (pasted.contains(c)) ordered.add(c);
+            for (auto* c : ordered)
+            {
+                int target = items.indexOf(last) + 1;
+                int cur = items.indexOf(c);
+                if (cur < target) target--; // account for the removal shift
+                if (cur != target) setItemIndex(c, target, false);
+                last = c;
+            }
+            anchor = nullptr;
+            for (auto* c : items)
+                if (c != nullptr && !pasted.contains(c) && c->parentGroup == anchorGroup) anchor = c;
+            if (anchor == nullptr) anchor = anchorGroup;
+        }
+    }
+
     // Work in integer hundredths to avoid float drift when stepping by 0.01.
     auto idHundredths = [](Cue* c) { return (int) std::lround(c->id->floatValue() * 100.0); };
 

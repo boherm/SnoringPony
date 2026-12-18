@@ -43,6 +43,9 @@ GroupCue::GroupCue(var params) :
     groupUID = addStringParameter("Group UID", "Internal: stable identity of this group", Uuid().toString());
     groupUID->hideInEditor = true;
     groupUID->hideInRemoteControl = true;
+    // The UID is the parameter's default value, so Organic would skip it on save: force it,
+    // or a pasted/reloaded/undone group gets a fresh UID and loses (or steals) its members.
+    groupUID->forceSaveValue = true;
 
     // MTC: emit the group's timeline position (currentTime) as SMPTE.
     mtcSender.reset(new MTCSender(this, [this] { return currentTime->doubleValue(); }));
