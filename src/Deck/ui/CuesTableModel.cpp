@@ -747,14 +747,28 @@ void CuesTableModel::cellClicked(int rowNumber, int columnId, const MouseEvent& 
                 } else {
                     newIndex = clickedIdx + 1;
                 }
-                this->cl->cues->factory.showCreateMenu([this, newIndex](Cue* newCue)
+                // Inserting next to a sub-cue keeps the new cue inside that group, so the
+                // group's member block isn't split by a stray ungrouped cue.
+                GroupCue* targetGroup = clicked->parentGroup;
+                this->cl->cues->factory.showCreateMenu([this, newIndex, targetGroup](Cue* newCue)
                     {
-                        if (newCue != nullptr)
-                        {
-                            var newCueData(new DynamicObject());
-                            newCueData.getDynamicObject()->setProperty("index", newIndex);
-                            this->cl->cues->addItem(newCue, newCueData);
-                        }
+                        if (newCue == nullptr) return;
+
+                        int index = newIndex;
+                        // No nested groups: a new group lands after the whole member block.
+                        if (targetGroup != nullptr && dynamic_cast<GroupCue*>(newCue) != nullptr)
+                            for (auto* m : targetGroup->getMembers())
+                                index = jmax(index, this->cl->cues->items.indexOf(m) + 1);
+
+                        var newCueData(new DynamicObject());
+                        newCueData.getDynamicObject()->setProperty("index", index);
+                        this->cl->cues->addItem(newCue, newCueData);
+
+                        if (targetGroup != nullptr && dynamic_cast<GroupCue*>(newCue) == nullptr)
+                            this->cl->cues->addToGroup(newCue, targetGroup, false);
+
+                        tlb->updateContent();
+                        tlb->repaint();
                     }
                 );
             } else if (result == 9) {
